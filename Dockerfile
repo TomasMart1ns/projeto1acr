@@ -20,6 +20,7 @@ COPY . .
 RUN composer install --no-dev --optimize-autoloader --no-interaction \
     && npm ci \
     && npm run build \
+    && rm -f public/hot \
     && php artisan storage:link 2>/dev/null || true \
     && php artisan optimize
 

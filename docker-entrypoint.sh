@@ -1,6 +1,8 @@
 #!/bin/sh
 set -e
 
+rm -f /var/www/html/public/hot
+
 cd /var/www/html
 
 mkdir -p storage/framework/cache storage/framework/sessions storage/framework/views storage/logs bootstrap/cache
