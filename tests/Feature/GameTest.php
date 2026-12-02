@@ -1,0 +1,110 @@
+<?php
+
+namespace Tests\Feature;
+
+use App\Models\Game;
+use App\Models\User;
+use Illuminate\Foundation\Testing\RefreshDatabase;
+use Tests\TestCase;
+
+class GameTest extends TestCase
+{
+    use RefreshDatabase;
+
+    public function test_authenticated_user_can_open_game_and_create_saved_game(): void
+    {
+        $user = User::factory()->create();
+
+        $this->actingAs($user)
+            ->get('/')
+            ->assertOk();
+
+        $this->assertDatabaseHas('games', ['user_id' => $user->id]);
+    }
+
+    public function test_user_can_start_computer_game(): void
+    {
+        $user = User::factory()->create();
+
+        $this->actingAs($user)
+            ->post('/partida/iniciar', ['mode' => 'computer'])
+            ->assertRedirect('/');
+
+        $game = Game::where('user_id', $user->id)->latest('id')->first();
+
+        $this->assertNotNull($game);
+        $this->assertSame('computer', $game->mode);
+        $this->assertCount(52, array_merge(
+            $game->state['deck'],
+            $game->state['table'],
+            $game->state['hands'][0],
+            $game->state['hands'][1],
+            $game->state['captured'][0],
+            $game->state['captured'][1]
+        ));
+    }
+
+    public function test_user_cannot_view_another_users_game(): void
+    {
+        $owner = User::factory()->create();
+        $other = User::factory()->create();
+
+        $game = Game::create([
+            'user_id' => $owner->id,
+            'mode' => 'computer',
+            'state' => ['mode' => 'computer'],
+        ]);
+
+        $this->actingAs($other)
+            ->get('/partidas/' . $game->id)
+            ->assertForbidden();
+    }
+
+    public function test_user_can_create_edit_and_delete_own_game(): void
+    {
+        $user = User::factory()->create();
+
+        $this->actingAs($user)
+            ->post('/partidas', ['mode' => 'local'])
+            ->assertRedirect('/');
+
+        $game = Game::where('user_id', $user->id)->first();
+        $this->assertNotNull($game);
+        $this->assertSame('local', $game->mode);
+
+        $this->actingAs($user)
+            ->put('/partidas/' . $game->id, ['mode' => 'computer'])
+            ->assertRedirect('/partidas');
+
+        $this->assertSame('computer', $game->fresh()->mode);
+
+        $this->actingAs($user)
+            ->delete('/partidas/' . $game->id)
+            ->assertRedirect('/partidas');
+
+        $this->assertDatabaseMissing('games', ['id' => $game->id]);
+    }
+
+    public function test_history_lists_only_authenticated_users_games(): void
+    {
+        $user = User::factory()->create();
+        $other = User::factory()->create();
+
+        Game::create([
+            'user_id' => $user->id,
+            'mode' => 'computer',
+            'state' => ['mode' => 'computer'],
+        ]);
+        Game::create([
+            'user_id' => $other->id,
+            'mode' => 'local',
+            'state' => ['mode' => 'local'],
+        ]);
+
+        $response = $this->actingAs($user)->get('/partidas');
+
+        $response->assertOk();
+        $response->assertSee('Computador');
+        $response->assertDontSee('Modo local');
+    }
+}
