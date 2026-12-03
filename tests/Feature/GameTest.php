@@ -133,6 +133,16 @@ class GameTest extends TestCase
         $this->actingAs($other)
             ->get('/partidas/' . $game->id)
             ->assertForbidden();
+
+        $this->actingAs($other)
+            ->get('/partidas/' . $game->id . '/edit')
+            ->assertForbidden();
+
+        $this->actingAs($other)
+            ->delete('/partidas/' . $game->id)
+            ->assertForbidden();
+
+        $this->assertDatabaseHas('games', ['id' => $game->id]);
     }
 
     public function test_user_can_create_edit_and_delete_own_game(): void
@@ -204,6 +214,12 @@ class GameTest extends TestCase
             ->assertOk();
 
         $this->actingAs($admin)
+            ->put('/partidas/' . $game->id, ['mode' => 'local'])
+            ->assertRedirect('/partidas');
+
+        $this->assertSame('local', $game->fresh()->mode);
+
+        $this->actingAs($admin)
             ->withSession(['game_id' => $game->id])
             ->get('/')
             ->assertOk();
@@ -215,5 +231,11 @@ class GameTest extends TestCase
 
         $this->assertSame(1, Game::where('user_id', $client->id)->count());
         $this->assertSame($client->id, $game->fresh()->user_id);
+
+        $this->actingAs($admin)
+            ->delete('/partidas/' . $game->id)
+            ->assertRedirect('/partidas');
+
+        $this->assertDatabaseMissing('games', ['id' => $game->id]);
     }
 }
