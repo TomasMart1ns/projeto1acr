@@ -82,8 +82,16 @@ class GameController extends Controller
         $row = $id ? Game::where('id', $id)->where('user_id', auth()->id())->first() : null;
         if ($row) {
             $game = $row->state;
+            $changed = false;
             if (!isset($game['builds']) || !is_array($game['builds'])) {
                 $game['builds'] = [[], []];
+                $changed = true;
+            }
+            if (!isset($game['sweeps']) || !is_array($game['sweeps'])) {
+                $game['sweeps'] = [0, 0];
+                $changed = true;
+            }
+            if ($changed) {
                 $row->state = $game;
                 $row->save();
             }
@@ -127,6 +135,7 @@ class GameController extends Controller
             'mode' => $mode, 'deck' => $deck, 'table' => $table,
             'hands' => $hands, 'captured' => [[], []],
             'builds' => [[], []],
+            'sweeps' => [0, 0],
             'scores' => [0, 0], 'turn' => 0, 'round' => 1,
             'history' => [['text' => 'Partida iniciada', 'kind' => 'info']],
             'ended' => false, 'message' => 'Sua vez!',
@@ -149,6 +158,7 @@ class GameController extends Controller
 
         $total = array_sum(array_map(fn($item) => $this->cardValue($item), $selected));
         $captured = false;
+        $swept = false;
         if (count($selected) > 0 && $this->canCaptureSelection($selected, $value)) {
             foreach ($selected as $item) {
                 if (isset($item['build']) && is_array($item['build'])) {
@@ -162,6 +172,10 @@ class GameController extends Controller
             $game['captured'][$player][] = $card;
             $game['table'] = array_values(array_filter($game['table'], fn($item) => !in_array((int) $item['id'], $tableIds, true)));
             $captured = true;
+            if (count($game['table']) === 0) {
+                $game['sweeps'][$player] = ($game['sweeps'][$player] ?? 0) + 1;
+                $swept = true;
+            }
         } elseif (count($selected) === 0) {
             $game['table'][] = $card;
         } else {
@@ -171,10 +185,10 @@ class GameController extends Controller
 
         array_splice($game['hands'][$player], $handIndex, 1);
         $game['history'][] = [
-            'text' => 'Jogador ' . ($player + 1) . ' jogou ' . $this->cardName($card) . ($captured ? ' e capturou cartas.' : ' na mesa.'),
+            'text' => 'Jogador ' . ($player + 1) . ' jogou ' . $this->cardName($card) . ($swept ? ' e fez vassoura.' : ($captured ? ' e capturou cartas.' : ' na mesa.')),
             'kind' => $captured ? 'capture' : 'play',
         ];
-        $game['message'] = $captured ? 'Captura realizada!' : 'Carta colocada na mesa.';
+        $game['message'] = $swept ? 'Vassoura!' : ($captured ? 'Captura realizada!' : 'Carta colocada na mesa.');
         return true;
     }
 
@@ -268,24 +282,28 @@ class GameController extends Controller
     private function finishGame(array &$game): void
     {
         $game['ended'] = true;
-        foreach ($game['captured'] as &$cards) {
-            $scores = [count($cards)];
-            $game['scores'][count($game['captured']) - 1] = 0;
-        }
-        unset($cards);
-
         foreach ([0, 1] as $player) {
             $cards = $game['captured'][$player];
             $points = 0;
-            $points += count(array_filter($cards, fn($c) => $c['suit'] === 'paus')); 
-            $points += count(array_filter($cards, fn($c) => $c['suit'] === 'ouro' && $c['rank'] === 2));
+            $points += count(array_filter($cards, fn($card) => $card['rank'] === 1));
+            $points += count(array_filter($cards, fn($card) => $card['suit'] === 'espadas' && $card['rank'] === 2));
+            $points += 2 * count(array_filter($cards, fn($card) => $card['suit'] === 'ouro' && $card['rank'] === 10));
+            $points += $game['sweeps'][$player] ?? 0;
             $game['scores'][$player] = $points;
         }
 
         $counts = [count($game['captured'][0]), count($game['captured'][1])];
-        $max = max($counts);
         $winner = $counts[0] === $counts[1] ? null : ($counts[0] > $counts[1] ? 0 : 1);
-        if ($winner !== null) $game['scores'][$winner]++;
+        if ($winner !== null) $game['scores'][$winner] += 3;
+
+        $blackCounts = array_map(
+            fn($cards) => count(array_filter($cards, fn($card) => in_array($card['suit'], ['espadas', 'paus'], true))),
+            $game['captured']
+        );
+        if ($blackCounts[0] !== $blackCounts[1]) {
+            $blackWinner = $blackCounts[0] > $blackCounts[1] ? 0 : 1;
+            $game['scores'][$blackWinner]++;
+        }
 
         $game['history'][] = ['text' => 'Fim da partida.', 'kind' => 'info'];
         $game['message'] = $winner === null ? 'Empate na maior parte das cartas.' : 'Jogador ' . ($winner + 1) . ' venceu!';

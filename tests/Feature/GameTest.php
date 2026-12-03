@@ -44,6 +44,81 @@ class GameTest extends TestCase
         ));
     }
 
+    public function test_base_final_score_reaches_eleven_points_without_sweeps(): void
+    {
+        $user = User::factory()->create();
+        $game = Game::create([
+            'user_id' => $user->id,
+            'mode' => 'local',
+            'state' => [
+                'mode' => 'local',
+                'deck' => [],
+                'table' => [],
+                'hands' => [[['id' => 1, 'rank' => 7, 'suit' => 'copas']], []],
+                'captured' => [
+                    [
+                        ['id' => 2, 'rank' => 1, 'suit' => 'ouro'],
+                        ['id' => 3, 'rank' => 1, 'suit' => 'copas'],
+                        ['id' => 4, 'rank' => 1, 'suit' => 'espadas'],
+                        ['id' => 5, 'rank' => 1, 'suit' => 'paus'],
+                        ['id' => 6, 'rank' => 2, 'suit' => 'espadas'],
+                        ['id' => 7, 'rank' => 10, 'suit' => 'ouro'],
+                    ],
+                    [
+                        ['id' => 8, 'rank' => 3, 'suit' => 'copas'],
+                        ['id' => 9, 'rank' => 4, 'suit' => 'espadas'],
+                    ],
+                ],
+                'scores' => [0, 0],
+                'turn' => 0,
+                'round' => 1,
+                'history' => [],
+                'ended' => false,
+                'message' => '',
+            ],
+        ]);
+
+        $this->actingAs($user)
+            ->withSession(['game_id' => $game->id])
+            ->post('/partida/local', ['hand_card' => 0, 'table_cards' => []])
+            ->assertRedirect('/');
+
+        $this->assertSame([11, 0], $game->fresh()->state['scores']);
+    }
+
+    public function test_clearing_the_table_adds_one_sweep_point(): void
+    {
+        $user = User::factory()->create();
+        $game = Game::create([
+            'user_id' => $user->id,
+            'mode' => 'local',
+            'state' => [
+                'mode' => 'local',
+                'deck' => [],
+                'table' => [['id' => 2, 'rank' => 7, 'suit' => 'copas']],
+                'hands' => [[['id' => 1, 'rank' => 7, 'suit' => 'copas']], []],
+                'captured' => [[], []],
+                'sweeps' => [0, 0],
+                'scores' => [0, 0],
+                'turn' => 0,
+                'round' => 1,
+                'history' => [],
+                'ended' => false,
+                'message' => '',
+            ],
+        ]);
+
+        $this->actingAs($user)
+            ->withSession(['game_id' => $game->id])
+            ->post('/partida/local', ['hand_card' => 0, 'table_cards' => [2]])
+            ->assertRedirect('/');
+
+        $state = $game->fresh()->state;
+        $this->assertSame([1, 0], $state['sweeps']);
+        $this->assertSame([4, 0], $state['scores']);
+        $this->assertStringContainsString('fez vassoura', $state['history'][0]['text']);
+    }
+
     public function test_user_cannot_view_another_users_game(): void
     {
         $owner = User::factory()->create();
