@@ -75,7 +75,7 @@ class GameCrudController extends Controller
 
         $game->delete();
 
-        if (session('game_id') === $game->id) {
+        if ((string) session('game_id') === (string) $game->getKey()) {
             session()->forget('game_id');
         }
 

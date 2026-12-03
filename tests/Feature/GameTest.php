@@ -170,6 +170,24 @@ class GameTest extends TestCase
         $this->assertDatabaseMissing('games', ['id' => $game->id]);
     }
 
+    public function test_deleting_active_game_clears_session_even_when_id_is_a_string(): void
+    {
+        $user = User::factory()->create();
+        $game = Game::create([
+            'user_id' => $user->id,
+            'mode' => 'computer',
+            'state' => ['mode' => 'computer'],
+        ]);
+
+        $this->actingAs($user)
+            ->withSession(['game_id' => (string) $game->id])
+            ->delete('/partidas/' . $game->id)
+            ->assertRedirect('/partidas')
+            ->assertSessionMissing('game_id');
+
+        $this->assertDatabaseMissing('games', ['id' => $game->id]);
+    }
+
     public function test_history_lists_only_authenticated_users_games(): void
     {
         $user = User::factory()->create();
