@@ -182,4 +182,38 @@ class GameTest extends TestCase
         $response->assertSee('Computador');
         $response->assertDontSee('Modo local');
     }
+
+    public function test_admin_can_list_open_and_manage_other_users_games(): void
+    {
+        $admin = User::factory()->create(['is_admin' => true]);
+        $client = User::factory()->create(['name' => 'Cliente da Partida']);
+
+        $this->actingAs($client)
+            ->post('/partida/iniciar', ['mode' => 'computer'])
+            ->assertRedirect('/');
+
+        $game = Game::where('user_id', $client->id)->firstOrFail();
+
+        $this->actingAs($admin)
+            ->get('/partidas')
+            ->assertOk()
+            ->assertSee('Cliente da Partida');
+
+        $this->actingAs($admin)
+            ->get('/partidas/' . $game->id . '/edit')
+            ->assertOk();
+
+        $this->actingAs($admin)
+            ->withSession(['game_id' => $game->id])
+            ->get('/')
+            ->assertOk();
+
+        $this->actingAs($admin)
+            ->withSession(['game_id' => $game->id])
+            ->post('/partida/reiniciar')
+            ->assertRedirect('/');
+
+        $this->assertSame(1, Game::where('user_id', $client->id)->count());
+        $this->assertSame($client->id, $game->fresh()->user_id);
+    }
 }

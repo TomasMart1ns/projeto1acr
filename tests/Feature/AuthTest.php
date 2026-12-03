@@ -22,11 +22,15 @@ class AuthTest extends TestCase
             'email' => 'teste@example.com',
             'password' => 'segredo123',
             'password_confirmation' => 'segredo123',
+            'is_admin' => true,
         ]);
 
         $response->assertRedirect('/');
         $this->assertAuthenticated();
-        $this->assertDatabaseHas('users', ['email' => 'teste@example.com']);
+        $this->assertDatabaseHas('users', [
+            'email' => 'teste@example.com',
+            'is_admin' => false,
+        ]);
     }
 
     public function test_registration_requires_matching_password_confirmation(): void

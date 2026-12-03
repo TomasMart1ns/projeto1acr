@@ -29,6 +29,7 @@
                 <thead>
                     <tr>
                         <th>ID</th>
+                        @if(auth()->user()->is_admin)<th>Proprietário</th>@endif
                         <th>Modo</th>
                         <th>Rodada</th>
                         <th>Estado</th>
@@ -40,6 +41,7 @@
                     @forelse($games as $game)
                         <tr>
                             <td>#{{ $game->id }}</td>
+                            @if(auth()->user()->is_admin)<td>{{ $game->user?->name ?? 'Conta removida' }}</td>@endif
                             <td><span class="mode-badge">{{ $game->mode === 'computer' ? 'Computador' : 'Modo local' }}</span></td>
                             <td>{{ $game->state['round'] ?? 1 }}</td>
                             <td>{{ ($game->state['ended'] ?? false) ? 'Encerrada' : 'Em andamento' }}</td>
@@ -57,7 +59,7 @@
                             </td>
                         </tr>
                     @empty
-                        <tr><td colspan="6" class="empty-row">Nenhuma partida cadastrada.</td></tr>
+                        <tr><td colspan="{{ auth()->user()->is_admin ? 7 : 6 }}" class="empty-row">Nenhuma partida cadastrada.</td></tr>
                     @endforelse
                 </tbody>
             </table>

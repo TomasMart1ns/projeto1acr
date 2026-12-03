@@ -79,7 +79,11 @@ class GameController extends Controller
     private function loadGame(): array
     {
         $id = session('game_id');
-        $row = $id ? Game::where('id', $id)->where('user_id', auth()->id())->first() : null;
+        $query = Game::query();
+        if (!auth()->user()->is_admin) {
+            $query->where('user_id', auth()->id());
+        }
+        $row = $id ? $query->whereKey($id)->first() : null;
         if ($row) {
             $game = $row->state;
             $changed = false;
@@ -106,7 +110,11 @@ class GameController extends Controller
     private function saveGame(array $game): void
     {
         $id = session('game_id');
-        $row = $id ? Game::where('id', $id)->where('user_id', auth()->id())->first() : null;
+        $query = Game::query();
+        if (!auth()->user()->is_admin) {
+            $query->where('user_id', auth()->id());
+        }
+        $row = $id ? $query->whereKey($id)->first() : null;
         if (!$row) {
             $row = new Game();
             $row->user_id = auth()->id();
