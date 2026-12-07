@@ -125,15 +125,16 @@
             </div>
 
             <div class="captures-panel">
-                <h3>As tuas capturas</h3>
+                <h3>Capturas</h3>
                 <div class="captures-row">
-                    <div class="captured-icons">
-                        @foreach(array_slice($game['captured'][$game['turn'] === 1 ? 1 : 0], -8) as $card)
-                            @php $symbol = ['ouro'=>'♦','copas'=>'♥','espadas'=>'♠','paus'=>'♣'][$card['suit']]; @endphp
-                            <span class="{{ in_array($card['suit'], ['ouro','copas']) ? 'red' : 'black' }}">{{ $symbol }}</span>
-                        @endforeach
+                    <div>
+                        <small>{{ $game['mode'] === 'computer' ? 'Tu' : 'Jogador 1' }}</small>
+                        <strong>{{ count($game['captured'][0]) }}</strong>
                     </div>
-                    <strong>{{ count($game['captured'][0]) }}<small>capturas</small></strong>
+                    <div>
+                        <small>{{ $game['mode'] === 'computer' ? 'Rita' : 'Jogador 2' }}</small>
+                        <strong>{{ count($game['captured'][1]) }}</strong>
+                    </div>
                 </div>
             </div>
         </aside>

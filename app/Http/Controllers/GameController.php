@@ -219,6 +219,19 @@ class GameController extends Controller
         }
 
         $buildValue = $this->cardValue($card) + array_sum(array_map(fn($item) => $this->cardValue($item), $selected));
+        $buildCaptureValue = min($buildValue, 10);
+        $canCaptureBuild = false;
+        foreach ($game['hands'][$player] as $index => $handCard) {
+            if ($index !== $handIndex && $this->cardValue($handCard) === $buildCaptureValue) {
+                $canCaptureBuild = true;
+                break;
+            }
+        }
+        if (!$canCaptureBuild) {
+            $game['message'] = 'Não dá para construir ' . $buildValue . ': precisas de uma carta de valor ' . $buildValue . ' na mão.';
+            return false;
+        }
+
         $nextId = -1 - count($game['table']);
         foreach ($game['builds'][$player] as $build) {
             if (isset($build['id'])) $nextId = min($nextId, (int) $build['id'] - 1);

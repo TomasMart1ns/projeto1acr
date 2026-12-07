@@ -266,7 +266,7 @@ class GameTest extends TestCase
             'state' => [
                 'mode' => 'computer',
                 'deck' => [],
-                'table' => [],
+                'table' => [['id' => 5, 'rank' => 3, 'suit' => 'copas']],
                 'hands' => [
                     [['id' => 1, 'rank' => 9, 'suit' => 'copas']],
                     [
@@ -294,5 +294,51 @@ class GameTest extends TestCase
 
         $state = $game->fresh()->state;
         $this->assertCount(2, $state['hands'][1]);
+        $this->assertCount(2, $state['captured'][1]);
+        $this->assertCount(0, $state['captured'][0]);
+    }
+
+    public function test_build_requires_matching_card_in_hand(): void
+    {
+        $user = User::factory()->create();
+        $game = Game::create([
+            'user_id' => $user->id,
+            'mode' => 'local',
+            'state' => [
+                'mode' => 'local',
+                'deck' => [],
+                'table' => [['id' => 2, 'rank' => 4, 'suit' => 'copas']],
+                'hands' => [
+                    [
+                        ['id' => 1, 'rank' => 5, 'suit' => 'ouro'],
+                        ['id' => 3, 'rank' => 8, 'suit' => 'espadas'],
+                    ],
+                    [],
+                ],
+                'captured' => [[], []],
+                'builds' => [[], []],
+                'sweeps' => [0, 0],
+                'scores' => [0, 0],
+                'turn' => 0,
+                'round' => 1,
+                'history' => [],
+                'ended' => false,
+                'message' => '',
+            ],
+        ]);
+
+        $this->actingAs($user)
+            ->withSession(['game_id' => $game->id])
+            ->post('/partida/local', [
+                'action' => 'build',
+                'hand_card' => 0,
+                'table_cards' => [2],
+            ])
+            ->assertRedirect('/');
+
+        $state = $game->fresh()->state;
+        $this->assertSame('Não dá para construir 9: precisas de uma carta de valor 9 na mão.', $state['message']);
+        $this->assertCount(2, $state['hands'][0]);
+        $this->assertCount(1, $state['table']);
     }
 }
