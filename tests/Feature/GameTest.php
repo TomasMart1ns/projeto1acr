@@ -341,4 +341,45 @@ class GameTest extends TestCase
         $this->assertCount(2, $state['hands'][0]);
         $this->assertCount(1, $state['table']);
     }
+
+    public function test_cannot_capture_three_or_more_figure_cards(): void
+    {
+        $user = User::factory()->create();
+        $game = Game::create([
+            'user_id' => $user->id,
+            'mode' => 'local',
+            'state' => [
+                'mode' => 'local',
+                'deck' => [],
+                'table' => [
+                    ['id' => 2, 'rank' => 11, 'suit' => 'copas'],
+                    ['id' => 3, 'rank' => 12, 'suit' => 'ouro'],
+                    ['id' => 4, 'rank' => 13, 'suit' => 'espadas'],
+                ],
+                'hands' => [[['id' => 1, 'rank' => 10, 'suit' => 'paus']], []],
+                'captured' => [[], []],
+                'builds' => [[], []],
+                'sweeps' => [0, 0],
+                'scores' => [0, 0],
+                'turn' => 0,
+                'round' => 1,
+                'history' => [],
+                'ended' => false,
+                'message' => '',
+            ],
+        ]);
+
+        $this->actingAs($user)
+            ->withSession(['game_id' => $game->id])
+            ->post('/partida/local', [
+                'hand_card' => 0,
+                'table_cards' => [2, 3, 4],
+            ])
+            ->assertRedirect('/');
+
+        $state = $game->fresh()->state;
+        $this->assertSame('Não podes pegar 3 ou mais figuras de uma só vez.', $state['message']);
+        $this->assertCount(1, $state['hands'][0]);
+        $this->assertCount(3, $state['table']);
+    }
 }
