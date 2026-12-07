@@ -109,7 +109,6 @@
                 </div>
 
                 @if(!$game['ended'])
-                    <button class="game-button peg" type="submit" form="play-form" name="action" value="capture">⚙ PEGAR</button>
                     <button class="game-button play" type="submit" form="play-form" name="action" value="build">＋ CONSTRUIR</button>
                     <button class="game-button play" type="submit" form="play-form" name="action" value="play">▶ JOGAR</button>
                 @else
