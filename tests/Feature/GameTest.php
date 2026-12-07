@@ -256,4 +256,43 @@ class GameTest extends TestCase
 
         $this->assertDatabaseMissing('games', ['id' => $game->id]);
     }
+
+    public function test_computer_plays_only_one_card_per_turn(): void
+    {
+        $user = User::factory()->create();
+        $game = Game::create([
+            'user_id' => $user->id,
+            'mode' => 'computer',
+            'state' => [
+                'mode' => 'computer',
+                'deck' => [],
+                'table' => [],
+                'hands' => [
+                    [['id' => 1, 'rank' => 9, 'suit' => 'copas']],
+                    [
+                        ['id' => 2, 'rank' => 3, 'suit' => 'ouro'],
+                        ['id' => 3, 'rank' => 4, 'suit' => 'espadas'],
+                        ['id' => 4, 'rank' => 5, 'suit' => 'paus'],
+                    ],
+                ],
+                'captured' => [[], []],
+                'builds' => [[], []],
+                'sweeps' => [0, 0],
+                'scores' => [0, 0],
+                'turn' => 0,
+                'round' => 1,
+                'history' => [],
+                'ended' => false,
+                'message' => 'Sua vez!',
+            ],
+        ]);
+
+        $this->actingAs($user)
+            ->withSession(['game_id' => $game->id])
+            ->post('/partida/jogar', ['hand_card' => 0, 'table_cards' => []])
+            ->assertRedirect('/');
+
+        $state = $game->fresh()->state;
+        $this->assertCount(2, $state['hands'][1]);
+    }
 }

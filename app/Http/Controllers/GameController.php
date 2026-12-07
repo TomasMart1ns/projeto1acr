@@ -240,20 +240,16 @@ class GameController extends Controller
 
     private function computerPlay(array &$game): void
     {
-        while (count($game['hands'][1]) > 0) {
-            $hand = $game['hands'][1];
-            $played = false;
+        if (count($game['hands'][1]) === 0) {
+            return;
+        }
 
-            foreach ($hand as $handIndex => $card) {
-                $target = $this->cardValue($card);
-                $combination = $this->findCombination($game['table'], $target);
-                $played = $this->makePlay($game, 1, $handIndex, array_map(fn($item) => $item['id'], $combination));
-                break;
-            }
-
-            if (!$played) {
-                break;
-            }
+        $hand = $game['hands'][1];
+        foreach ($hand as $handIndex => $card) {
+            $target = $this->cardValue($card);
+            $combination = $this->findCombination($game['table'], $target);
+            $this->makePlay($game, 1, $handIndex, array_map(fn($item) => $item['id'], $combination));
+            break;
         }
     }
 
