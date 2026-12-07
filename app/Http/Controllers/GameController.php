@@ -95,6 +95,10 @@ class GameController extends Controller
                 $game['sweeps'] = [0, 0];
                 $changed = true;
             }
+            if (!array_key_exists('last_capture', $game)) {
+                $game['last_capture'] = null;
+                $changed = true;
+            }
             if ($changed) {
                 $row->state = $game;
                 $row->save();
@@ -145,6 +149,7 @@ class GameController extends Controller
             'builds' => [[], []],
             'sweeps' => [0, 0],
             'scores' => [0, 0], 'turn' => 0, 'round' => 1,
+            'last_capture' => null,
             'history' => [['text' => 'Partida iniciada', 'kind' => 'info']],
             'ended' => false, 'message' => 'Sua vez!',
         ];
@@ -178,6 +183,7 @@ class GameController extends Controller
                 }
             }
             $game['captured'][$player][] = $card;
+            $game['last_capture'] = $player;
             $game['table'] = array_values(array_filter($game['table'], fn($item) => !in_array((int) $item['id'], $tableIds, true)));
             $captured = true;
             if (count($game['table']) === 0) {
@@ -298,6 +304,18 @@ class GameController extends Controller
 
     private function finishGame(array &$game): void
     {
+        $lastCapture = $game['last_capture'] ?? 0;
+        foreach ($game['table'] as $tableCard) {
+            if (isset($tableCard['build']) && is_array($tableCard['build'])) {
+                foreach ($tableCard['build'] as $buildCard) {
+                    $game['captured'][$lastCapture][] = $buildCard;
+                }
+            } else {
+                $game['captured'][$lastCapture][] = $tableCard;
+            }
+        }
+        $game['table'] = [];
+
         $game['ended'] = true;
         foreach ([0, 1] as $player) {
             $cards = $game['captured'][$player];

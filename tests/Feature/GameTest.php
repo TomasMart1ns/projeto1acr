@@ -382,4 +382,42 @@ class GameTest extends TestCase
         $this->assertCount(1, $state['hands'][0]);
         $this->assertCount(3, $state['table']);
     }
+
+    public function test_remaining_table_cards_are_assigned_at_end(): void
+    {
+        $user = User::factory()->create();
+        $game = Game::create([
+            'user_id' => $user->id,
+            'mode' => 'local',
+            'state' => [
+                'mode' => 'local',
+                'deck' => [],
+                'table' => [
+                    ['id' => 11, 'rank' => 11, 'suit' => 'copas'],
+                    ['id' => 12, 'rank' => 12, 'suit' => 'ouro'],
+                ],
+                'hands' => [[['id' => 13, 'rank' => 13, 'suit' => 'espadas']], []],
+                'captured' => [[], []],
+                'builds' => [[], []],
+                'sweeps' => [0, 0],
+                'scores' => [0, 0],
+                'turn' => 0,
+                'round' => 6,
+                'last_capture' => null,
+                'history' => [],
+                'ended' => false,
+                'message' => '',
+            ],
+        ]);
+
+        $this->actingAs($user)
+            ->withSession(['game_id' => $game->id])
+            ->post('/partida/local', ['hand_card' => 0, 'table_cards' => []])
+            ->assertRedirect('/');
+
+        $state = $game->fresh()->state;
+        $this->assertTrue($state['ended']);
+        $this->assertSame([], $state['table']);
+        $this->assertCount(3, $state['captured'][0]);
+    }
 }
