@@ -367,6 +367,41 @@ main {
 .row-btn.open { border-color: #bcd7c7; color: #2d7655; }.row-btn.delete { border-color: #ead2cc; color: #ad5543; }
 .empty-row { padding: 28px !important; text-align: center !important; color: #899187; }
 .pagination { padding: 12px 14px; }
+.pagination nav { display: flex; align-items: center; justify-content: space-between; gap: 16px; }
+.pagination nav > div:first-child { display: none; }
+.pagination nav > div:last-child { display: flex; flex: 1; align-items: center; justify-content: space-between; gap: 16px; }
+.pagination nav p { margin: 0; color: #667368; font-size: 12px; }
+.pagination nav a,
+.pagination nav [aria-disabled="true"] > span,
+.pagination nav [aria-current="page"] > span {
+  display: inline-flex;
+  min-width: 38px;
+  min-height: 38px;
+  align-items: center;
+  justify-content: center;
+  border: 1px solid #d9e0da;
+  padding: 8px 11px;
+  background: #fff;
+  color: #46574e;
+  font-size: 12px;
+  font-weight: 800;
+  line-height: 1;
+  text-decoration: none;
+  transition: background-color .16s ease, color .16s ease, border-color .16s ease;
+}
+.pagination nav a:hover { border-color: #9db9a7; background: #edf4ef; color: #245943; }
+.pagination nav a:focus-visible { outline: 3px solid rgba(43,118,88,.28); outline-offset: 2px; }
+.pagination nav [aria-current="page"] > span { border-color: #2b7658; background: #2b7658; color: #fff; }
+.pagination nav [aria-disabled="true"] > span { background: #f5f7f4; color: #a0aaa2; cursor: not-allowed; }
+.pagination nav svg { width: 18px; height: 18px; }
+
+@media (max-width: 639px) {
+  .pagination nav > div:first-child { display: flex; flex: 1; justify-content: space-between; gap: 10px; }
+  .pagination nav > div:first-child a,
+  .pagination nav > div:first-child > span { flex: 1; }
+  .pagination nav > div:first-child > span { display: inline-flex; min-height: 38px; align-items: center; justify-content: center; border: 1px solid #d9e0da; border-radius: 6px; padding: 8px 11px; background: #f5f7f4; color: #a0aaa2; font-size: 12px; font-weight: 800; }
+  .pagination nav > div:last-child { display: none; }
+}
 .form-card { max-width: 520px; padding: 22px; }
 .form-card form { display: grid; gap: 9px; }.form-card label { font-weight: 900; }.form-card select { height: 44px; border: 1px solid #d7ded8; border-radius: 10px; padding: 0 11px; background: #fff; }.field-error { margin: 0; color: #b14d3b; }.form-submit { margin-top: 8px; }
 
