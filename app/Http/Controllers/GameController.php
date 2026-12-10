@@ -24,8 +24,11 @@ class GameController extends Controller
     public function play(Request $request)
     {
         $game = $this->loadGame();
+        if ($game['ended']) {
+            return redirect()->route('game.index');
+        }
         if ($game['mode'] === 'computer' && $game['turn'] !== 0) {
-            return redirect()->route('game.index')->with('message', 'Aguarde sua vez.');
+            return redirect()->route('game.index')->with('message', 'Aguarda pela tua vez.');
         }
 
         $handIndex = (int) $request->input('hand_card');
@@ -45,7 +48,7 @@ class GameController extends Controller
             $this->afterPlay($game);
         }
         $this->saveGame($game);
-        return redirect()->route('game.index')->with('message', $game['message']);
+        return $this->playResponse($request, $game);
     }
 
     public function localPlay(Request $request)
@@ -66,6 +69,21 @@ class GameController extends Controller
             $this->afterPlay($game);
         }
         $this->saveGame($game);
+        return $this->playResponse($request, $game);
+    }
+
+    private function playResponse(Request $request, array $game)
+    {
+        if ($request->expectsJson()) {
+            return response()->json([
+                'board' => view('partials.game-board', compact('game'))->render(),
+                'scores' => $game['scores'],
+                'gameNumber' => $game['game_number'] ?? 1,
+                'round' => $game['round'],
+                'message' => $game['message'],
+            ]);
+        }
+
         return redirect()->route('game.index')->with('message', $game['message']);
     }
 
@@ -73,6 +91,24 @@ class GameController extends Controller
     {
         $game = $this->newGame('computer');
         $this->saveGame($game);
+        return redirect()->route('game.index');
+    }
+
+    public function nextGame()
+    {
+        $game = $this->loadGame();
+        if (!$game['ended'] || $game['match_ended']) {
+            return redirect()->route('game.index');
+        }
+
+        $nextGame = $this->newGame(
+            $game['mode'],
+            $game['scores'],
+            $game['game_number'] + 1,
+            $game['tie_break']
+        );
+        $this->saveGame($nextGame);
+
         return redirect()->route('game.index');
     }
 
@@ -98,6 +134,17 @@ class GameController extends Controller
             if (!array_key_exists('last_capture', $game)) {
                 $game['last_capture'] = null;
                 $changed = true;
+            }
+            foreach ([
+                'game_number' => 1,
+                'tie_break' => false,
+                'match_ended' => (bool) ($game['ended'] ?? false),
+                'last_scores' => $game['scores'] ?? [0, 0],
+            ] as $key => $default) {
+                if (!array_key_exists($key, $game)) {
+                    $game[$key] = $default;
+                    $changed = true;
+                }
             }
             if ($changed) {
                 $row->state = $game;
@@ -129,7 +176,7 @@ class GameController extends Controller
         session(['game_id' => $row->id]);
     }
 
-    private function newGame(string $mode): array
+    private function newGame(string $mode, array $scores = [0, 0], int $gameNumber = 1, bool $tieBreak = false): array
     {
         $deck = [];
         $suits = ['ouro', 'copas', 'espadas', 'paus'];
@@ -148,17 +195,19 @@ class GameController extends Controller
             'hands' => $hands, 'captured' => [[], []],
             'builds' => [[], []],
             'sweeps' => [0, 0],
-            'scores' => [0, 0], 'turn' => 0, 'round' => 1,
+            'scores' => $scores, 'last_scores' => [0, 0],
+            'game_number' => $gameNumber, 'tie_break' => $tieBreak, 'match_ended' => false,
+            'turn' => 0, 'round' => 1,
             'last_capture' => null,
             'history' => [['text' => 'Partida iniciada', 'kind' => 'info']],
-            'ended' => false, 'message' => 'Sua vez!',
+            'ended' => false, 'message' => 'É a tua vez!',
         ];
     }
 
     private function makePlay(array &$game, int $player, int $handIndex, array $tableIds): bool
     {
         if (!isset($game['hands'][$player][$handIndex])) {
-            $game['message'] = 'Escolha uma carta da sua mão.';
+            $game['message'] = 'Escolhe uma carta da tua mão.';
             return false;
         }
 
@@ -193,13 +242,13 @@ class GameController extends Controller
         } elseif (count($selected) === 0) {
             $game['table'][] = $card;
         } else {
-            $game['message'] = 'As cartas escolhidas não somam o valor da carta jogada.';
+            $game['message'] = 'As cartas selecionadas não correspondem ao valor da carta jogada.';
             return false;
         }
 
         array_splice($game['hands'][$player], $handIndex, 1);
         $game['history'][] = [
-            'text' => 'Jogador ' . ($player + 1) . ' jogou ' . $this->cardName($card) . ($swept ? ' e fez vassoura.' : ($captured ? ' e capturou cartas.' : ' na mesa.')),
+            'text' => 'O jogador ' . ($player + 1) . ' jogou ' . $this->cardName($card) . ($swept ? ' e fez vassoura.' : ($captured ? ' e capturou cartas.' : ' para a mesa.')),
             'kind' => $captured ? 'capture' : 'play',
         ];
         $game['message'] = $swept ? 'Vassoura!' : ($captured ? 'Captura realizada!' : 'Carta colocada na mesa.');
@@ -209,7 +258,7 @@ class GameController extends Controller
     private function makeBuild(array &$game, int $player, int $handIndex, array $tableIds): bool
     {
         if (!isset($game['hands'][$player][$handIndex])) {
-            $game['message'] = 'Escolha uma carta da sua mão.';
+            $game['message'] = 'Escolhe uma carta da tua mão.';
             return false;
         }
 
@@ -220,7 +269,7 @@ class GameController extends Controller
         }
 
         if (count($selected) === 0) {
-            $game['message'] = 'Selecione na mesa as cartas que somam com a carta da mão.';
+            $game['message'] = 'Seleciona as cartas da mesa cuja soma corresponda à carta que tens na mão.';
             return false;
         }
 
@@ -234,7 +283,7 @@ class GameController extends Controller
             }
         }
         if (!$canCaptureBuild) {
-            $game['message'] = 'Não dá para construir ' . $buildValue . ': precisas de uma carta de valor ' . $buildValue . ' na mão.';
+            $game['message'] = 'Não podes construir ' . $buildValue . ': tens de ter na mão uma carta com esse valor.';
             return false;
         }
 
@@ -252,7 +301,7 @@ class GameController extends Controller
         $game['table'] = array_values(array_filter($game['table'], fn($item) => !in_array((int) $item['id'], $tableIds, true)));
         $game['table'][] = $buildCard;
         array_splice($game['hands'][$player], $handIndex, 1);
-        $game['history'][] = ['text' => 'Jogador ' . ($player + 1) . ' construiu ' . $buildValue . '.', 'kind' => 'capture'];
+        $game['history'][] = ['text' => 'O jogador ' . ($player + 1) . ' construiu ' . $buildValue . '.', 'kind' => 'capture'];
         $game['message'] = 'Construção criada: ' . $buildValue . '.';
         return true;
     }
@@ -268,7 +317,7 @@ class GameController extends Controller
             $target = $this->cardValue($card);
             $combination = $this->findCombination($game['table'], $target);
             $this->makePlay($game, 1, $handIndex, array_map(fn($item) => $item['id'], $combination));
-            break;
+            return;
         }
     }
 
@@ -295,7 +344,7 @@ class GameController extends Controller
             if (count($game['deck']) >= 8) {
                 $game['hands'] = [array_splice($game['deck'], 0, 4), array_splice($game['deck'], 0, 4)];
                 $game['round']++;
-                $game['history'][] = ['text' => 'Nova distribuição de cartas.', 'kind' => 'info'];
+                $game['history'][] = ['text' => 'Novas cartas distribuídas.', 'kind' => 'info'];
             } elseif (!$game['ended']) {
                 $this->finishGame($game);
             }
@@ -317,6 +366,7 @@ class GameController extends Controller
         $game['table'] = [];
 
         $game['ended'] = true;
+        $roundScores = [0, 0];
         foreach ([0, 1] as $player) {
             $cards = $game['captured'][$player];
             $points = 0;
@@ -324,12 +374,12 @@ class GameController extends Controller
             $points += count(array_filter($cards, fn($card) => $card['suit'] === 'espadas' && $card['rank'] === 2));
             $points += 2 * count(array_filter($cards, fn($card) => $card['suit'] === 'ouro' && $card['rank'] === 10));
             $points += $game['sweeps'][$player] ?? 0;
-            $game['scores'][$player] = $points;
+            $roundScores[$player] = $points;
         }
 
         $counts = [count($game['captured'][0]), count($game['captured'][1])];
         $winner = $counts[0] === $counts[1] ? null : ($counts[0] > $counts[1] ? 0 : 1);
-        if ($winner !== null) $game['scores'][$winner] += 3;
+        if ($winner !== null) $roundScores[$winner] += 3;
 
         $blackCounts = array_map(
             fn($cards) => count(array_filter($cards, fn($card) => in_array($card['suit'], ['espadas', 'paus'], true))),
@@ -337,11 +387,37 @@ class GameController extends Controller
         );
         if ($blackCounts[0] !== $blackCounts[1]) {
             $blackWinner = $blackCounts[0] > $blackCounts[1] ? 0 : 1;
-            $game['scores'][$blackWinner]++;
+            $roundScores[$blackWinner]++;
+        }
+
+        $game['last_scores'] = $roundScores;
+        foreach ([0, 1] as $player) {
+            $game['scores'][$player] += $roundScores[$player];
+        }
+
+        $game['match_ended'] = false;
+        if ($game['tie_break']) {
+            if ($roundScores[0] !== $roundScores[1]) {
+                $matchWinner = $roundScores[0] > $roundScores[1] ? 0 : 1;
+                $game['match_ended'] = true;
+                $game['message'] = 'O jogador ' . ($matchWinner + 1) . ' venceu o desempate com mais pontos neste jogo.';
+            } else {
+                $game['message'] = 'O desempate terminou empatado. Joga mais uma vez para decidir o vencedor.';
+            }
+        } elseif (max($game['scores']) >= 21) {
+            if ($game['scores'][0] === $game['scores'][1]) {
+                $game['tie_break'] = true;
+                $game['message'] = 'Empate com ' . $game['scores'][0] . ' pontos. Joga mais uma vez para desempatar.';
+            } else {
+                $matchWinner = $game['scores'][0] > $game['scores'][1] ? 0 : 1;
+                $game['match_ended'] = true;
+                $game['message'] = 'O jogador ' . ($matchWinner + 1) . ' venceu ao atingir, pelo menos, 21 pontos.';
+            }
+        } else {
+            $game['message'] = 'Jogo ' . $game['game_number'] . ' concluído. A partida continua até alguém atingir 21 pontos.';
         }
 
         $game['history'][] = ['text' => 'Fim da partida.', 'kind' => 'info'];
-        $game['message'] = $winner === null ? 'Empate na maior parte das cartas.' : 'Jogador ' . ($winner + 1) . ' venceu!';
     }
 
     private function cardValue(array $card): int
@@ -353,7 +429,8 @@ class GameController extends Controller
     {
         $names = [1 => 'Ás', 11 => 'Valete', 12 => 'Dama', 13 => 'Rei'];
         $rank = $names[$card['rank']] ?? (string) $card['rank'];
-        return $rank . ' de ' . ucfirst($card['suit']);
+        $suits = ['ouro' => 'Ouros', 'copas' => 'Copas', 'espadas' => 'Espadas', 'paus' => 'Paus'];
+        return $rank . ' de ' . $suits[$card['suit']];
     }
 
     private function canCaptureSelection(array $selected, int $target): bool

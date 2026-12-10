@@ -27,7 +27,7 @@ class AuthController extends Controller
         }
 
         return back()->withErrors([
-            'email' => 'Email ou palavra-passe incorretos.',
+            'email' => 'Endereço de e-mail ou palavra-passe incorretos.',
         ])->onlyInput('email');
     }
 

@@ -2,15 +2,15 @@
 
 ## Administrador
 
-- Email: `admin@cassino.local`
-- Senha inicial: `EntregaAdmin#2026-Cassino`
-- Permissões: listar, abrir, editar e excluir partidas de todos os usuários.
+- Endereço de e-mail: `admin@cassino.local`
+- Palavra-passe inicial: `EntregaAdmin#2026-Cassino`
+- Permissões: listar, abrir, editar e eliminar partidas de todos os utilizadores.
 
 ## Cliente
 
-- Email: `cliente@cassino.local`
-- Senha inicial: `EntregaCliente#2026-Cassino`
-- Permissões: criar e gerenciar somente as próprias partidas.
+- Endereço de e-mail: `cliente@cassino.local`
+- Palavra-passe inicial: `EntregaCliente#2026-Cassino`
+- Permissões: criar e gerir apenas as próprias partidas.
 
 ## Preparação do banco
 
@@ -21,6 +21,6 @@ php artisan migrate --force
 php artisan db:seed --class="Database\Seeders\DeliveryAccountsSeeder"
 ```
 
-O seeder pode ser executado novamente sem duplicar os usuários; ele atualiza as contas pelos emails definidos.
+O seeder pode ser executado novamente sem duplicar os utilizadores; atualiza as contas pelos endereços de e-mail definidos.
 
-**Segurança:** estas credenciais são para demonstração e entrega inicial. Troque ambas as senhas antes de disponibilizar o sistema em produção e não reutilize estas senhas em outros serviços.
+**Segurança:** estas credenciais destinam-se a demonstração e entrega inicial. Altera ambas as palavras-passe antes de disponibilizares o sistema em produção e não as reutilizes noutros serviços.

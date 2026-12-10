@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="pt-BR">
+<html lang="pt-PT">
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
@@ -9,7 +9,7 @@
 <body>
 <div class="auth-shell">
     <section class="auth-card">
-        <p class="eyebrow">Jogo de cartas da família</p>
+        <p class="eyebrow">Jogo de cartas para toda a família</p>
         <h1>Cassino</h1>
         <h2>Criar conta</h2>
 
@@ -18,7 +18,7 @@
             <label for="name">Nome</label>
             <input id="name" type="text" name="name" value="{{ old('name') }}" required autofocus>
 
-            <label for="email">Email</label>
+            <label for="email">Endereço de e-mail</label>
             <input id="email" type="email" name="email" value="{{ old('email') }}" required>
 
             <label for="password">Palavra-passe</label>
@@ -36,7 +36,7 @@
             <button class="auth-submit" type="submit">Criar conta</button>
         </form>
 
-        <p class="auth-switch">Já tem conta? <a href="{{ route('login') }}">Entrar</a></p>
+        <p class="auth-switch">Já tens conta? <a href="{{ route('login') }}">Iniciar sessão</a></p>
     </section>
 </div>
 </body>

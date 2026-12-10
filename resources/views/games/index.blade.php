@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="pt-BR">
+<html lang="pt-PT">
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
@@ -10,11 +10,11 @@
 <div class="crud-shell">
     <header class="crud-header">
         <div>
-            <p class="eyebrow">Gerenciamento</p>
+            <p class="eyebrow">Gestão</p>
             <h1>Partidas</h1>
         </div>
         <div class="crud-actions">
-            <a class="crud-btn secondary" href="{{ route('game.index') }}">Voltar ao jogo</a>
+            <a class="crud-btn secondary" href="{{ route('game.index') }}">Voltar à partida</a>
             <a class="crud-btn primary" href="{{ route('games.create') }}">Nova partida</a>
         </div>
     </header>
@@ -31,7 +31,7 @@
                         <th>ID</th>
                         @if(auth()->user()->is_admin)<th>Proprietário</th>@endif
                         <th>Modo</th>
-                        <th>Rodada</th>
+                        <th>Ronda</th>
                         <th>Estado</th>
                         <th>Criada em</th>
                         <th>Ações</th>
@@ -44,22 +44,22 @@
                             @if(auth()->user()->is_admin)<td>{{ $game->user?->name ?? 'Conta removida' }}</td>@endif
                             <td><span class="mode-badge">{{ $game->mode === 'computer' ? 'Computador' : 'Modo local' }}</span></td>
                             <td>{{ $game->state['round'] ?? 1 }}</td>
-                            <td>{{ ($game->state['ended'] ?? false) ? 'Encerrada' : 'Em andamento' }}</td>
+                            <td>{{ ($game->state['ended'] ?? false) ? 'Terminada' : 'Em curso' }}</td>
                             <td>{{ $game->created_at->format('d/m/Y H:i') }}</td>
                             <td>
                                 <div class="row-actions">
                                     <a class="row-btn open" href="{{ route('games.show', $game) }}">Abrir</a>
                                     <a class="row-btn" href="{{ route('games.edit', $game) }}">Editar</a>
-                                    <form method="POST" action="{{ route('games.destroy', $game) }}" onsubmit="return confirm('Excluir esta partida?')">
+                                    <form method="POST" action="{{ route('games.destroy', $game) }}" onsubmit="return confirm('Queres eliminar esta partida?')">
                                         @csrf
                                         @method('DELETE')
-                                        <button class="row-btn delete" type="submit">Excluir</button>
+                                        <button class="row-btn delete" type="submit">Eliminar</button>
                                     </form>
                                 </div>
                             </td>
                         </tr>
                     @empty
-                        <tr><td colspan="{{ auth()->user()->is_admin ? 7 : 6 }}" class="empty-row">Nenhuma partida cadastrada.</td></tr>
+                        <tr><td colspan="{{ auth()->user()->is_admin ? 7 : 6 }}" class="empty-row">Ainda não existem partidas.</td></tr>
                     @endforelse
                 </tbody>
             </table>

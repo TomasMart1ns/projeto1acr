@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="pt-BR">
+<html lang="pt-PT">
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
@@ -9,7 +9,7 @@
 <body>
 <div class="crud-shell">
     <header class="crud-header">
-        <div><p class="eyebrow">CRUD</p><h1>Editar partida #{{ $game->id }}</h1></div>
+        <div><p class="eyebrow">Gestão</p><h1>Editar partida #{{ $game->id }}</h1></div>
         <a class="crud-btn secondary" href="{{ route('games.index') }}">Cancelar</a>
     </header>
 
@@ -20,10 +20,10 @@
             <label for="mode">Modo da partida</label>
             <select id="mode" name="mode" required>
                 <option value="computer" @selected($game->mode === 'computer')>Contra computador</option>
-                <option value="local" @selected($game->mode === 'local')>Dois jogadores locais</option>
+                <option value="local" @selected($game->mode === 'local')>Dois jogadores no mesmo dispositivo</option>
             </select>
             @error('mode')<p class="field-error">{{ $message }}</p>@enderror
-            <button class="crud-btn primary form-submit" type="submit">Salvar alterações</button>
+            <button class="crud-btn primary form-submit" type="submit">Guardar alterações</button>
         </form>
     </section>
 </div>

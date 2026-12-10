@@ -44,6 +44,83 @@ class GameTest extends TestCase
         ));
     }
 
+    public function test_computer_plays_only_one_card_per_user_turn(): void
+    {
+        $user = User::factory()->create();
+        $game = Game::create([
+            'user_id' => $user->id,
+            'mode' => 'computer',
+            'state' => [
+                'mode' => 'computer',
+                'deck' => [],
+                'table' => [],
+                'hands' => [
+                    [
+                        ['id' => 1, 'rank' => 5, 'suit' => 'copas'],
+                        ['id' => 2, 'rank' => 3, 'suit' => 'ouro'],
+                    ],
+                    [
+                        ['id' => 3, 'rank' => 9, 'suit' => 'espadas'],
+                        ['id' => 4, 'rank' => 4, 'suit' => 'paus'],
+                    ],
+                ],
+                'captured' => [[], []],
+                'sweeps' => [0, 0],
+                'scores' => [0, 0],
+                'turn' => 0,
+                'round' => 1,
+                'history' => [],
+                'ended' => false,
+                'message' => '',
+            ],
+        ]);
+
+        $this->actingAs($user)
+            ->withSession(['game_id' => $game->id])
+            ->post('/partida/jogar', ['hand_card' => 0, 'table_cards' => []])
+            ->assertRedirect('/');
+
+        $state = $game->fresh()->state;
+        $this->assertCount(1, $state['hands'][0]);
+        $this->assertCount(1, $state['hands'][1]);
+    }
+
+    public function test_game_action_returns_updated_board_as_json_for_ajax(): void
+    {
+        $user = User::factory()->create();
+        $game = Game::create([
+            'user_id' => $user->id,
+            'mode' => 'local',
+            'state' => [
+                'mode' => 'local',
+                'deck' => [],
+                'table' => [],
+                'hands' => [[['id' => 1, 'rank' => 5, 'suit' => 'copas']], []],
+                'captured' => [[], []],
+                'sweeps' => [0, 0],
+                'scores' => [0, 0],
+                'game_number' => 1,
+                'round' => 1,
+                'turn' => 0,
+                'history' => [],
+                'ended' => false,
+                'match_ended' => false,
+                'message' => '',
+            ],
+        ]);
+
+        $response = $this->actingAs($user)
+            ->withSession(['game_id' => $game->id])
+            ->postJson('/partida/local', ['hand_card' => 0, 'table_cards' => []]);
+
+        $response->assertOk()
+            ->assertJsonPath('scores', [0, 0])
+            ->assertJsonPath('gameNumber', 1)
+            ->assertJsonPath('round', 1);
+        $this->assertStringContainsString('casino-layout', $response->json('board'));
+        $this->assertDatabaseHas('games', ['id' => $game->id]);
+    }
+
     public function test_base_final_score_reaches_eleven_points_without_sweeps(): void
     {
         $user = User::factory()->create();
@@ -84,6 +161,106 @@ class GameTest extends TestCase
             ->assertRedirect('/');
 
         $this->assertSame([11, 0], $game->fresh()->state['scores']);
+        $this->assertFalse($game->fresh()->state['match_ended']);
+    }
+
+    public function test_match_ends_when_player_reaches_twenty_one_accumulated_points(): void
+    {
+        $user = User::factory()->create();
+        $game = Game::create([
+            'user_id' => $user->id,
+            'mode' => 'local',
+            'state' => [
+                'mode' => 'local',
+                'deck' => [],
+                'table' => [],
+                'hands' => [[['id' => 1, 'rank' => 7, 'suit' => 'copas']], []],
+                'captured' => [[['id' => 2, 'rank' => 1, 'suit' => 'copas']], []],
+                'sweeps' => [0, 0],
+                'scores' => [20, 10],
+                'last_scores' => [0, 0],
+                'game_number' => 3,
+                'tie_break' => false,
+                'match_ended' => false,
+                'turn' => 0,
+                'round' => 1,
+                'history' => [],
+                'ended' => false,
+                'message' => '',
+            ],
+        ]);
+
+        $this->actingAs($user)
+            ->withSession(['game_id' => $game->id])
+            ->post('/partida/local', ['hand_card' => 0, 'table_cards' => []])
+            ->assertRedirect('/');
+
+        $state = $game->fresh()->state;
+        $this->assertSame([24, 10], $state['scores']);
+        $this->assertTrue($state['match_ended']);
+        $this->assertStringContainsString('pelo menos, 21 pontos', $state['message']);
+    }
+
+    public function test_tie_at_twenty_one_requires_extra_game_decided_by_game_points(): void
+    {
+        $user = User::factory()->create();
+        $game = Game::create([
+            'user_id' => $user->id,
+            'mode' => 'local',
+            'state' => [
+                'mode' => 'local',
+                'deck' => [],
+                'table' => [],
+                'hands' => [[['id' => 1, 'rank' => 7, 'suit' => 'copas']], []],
+                'captured' => [[], []],
+                'sweeps' => [0, 0],
+                'scores' => [21, 21],
+                'last_scores' => [0, 0],
+                'game_number' => 2,
+                'tie_break' => false,
+                'match_ended' => false,
+                'turn' => 0,
+                'round' => 1,
+                'history' => [],
+                'ended' => false,
+                'message' => '',
+            ],
+        ]);
+
+        $this->actingAs($user)
+            ->withSession(['game_id' => $game->id])
+            ->post('/partida/local', ['hand_card' => 0, 'table_cards' => []])
+            ->assertRedirect('/');
+
+        $state = $game->fresh()->state;
+        $this->assertSame([21, 21], $state['scores']);
+        $this->assertTrue($state['tie_break']);
+        $this->assertFalse($state['match_ended']);
+
+        $this->post('/partida/proximo-jogo')->assertRedirect('/');
+        $state = $game->fresh()->state;
+        $this->assertSame([21, 21], $state['scores']);
+        $this->assertSame(3, $state['game_number']);
+        $this->assertTrue($state['tie_break']);
+
+        $state['deck'] = [];
+        $state['table'] = [];
+        $state['hands'] = [[['id' => 53, 'rank' => 7, 'suit' => 'copas']], []];
+        $state['captured'] = [[['id' => 54, 'rank' => 1, 'suit' => 'espadas']], []];
+        $state['sweeps'] = [0, 0];
+        $state['turn'] = 0;
+        $state['round'] = 1;
+        $state['ended'] = false;
+        $state['match_ended'] = false;
+        $game->update(['state' => $state]);
+
+        $this->post('/partida/local', ['hand_card' => 0, 'table_cards' => []])
+            ->assertRedirect('/');
+
+        $state = $game->fresh()->state;
+        $this->assertSame([26, 21], $state['scores']);
+        $this->assertTrue($state['match_ended']);
+        $this->assertStringContainsString('venceu o desempate', $state['message']);
     }
 
     public function test_clearing_the_table_adds_one_sweep_point(): void
@@ -283,7 +460,7 @@ class GameTest extends TestCase
                 'round' => 1,
                 'history' => [],
                 'ended' => false,
-                'message' => 'Sua vez!',
+                'message' => 'É a tua vez!',
             ],
         ]);
 
@@ -337,7 +514,7 @@ class GameTest extends TestCase
             ->assertRedirect('/');
 
         $state = $game->fresh()->state;
-        $this->assertSame('Não dá para construir 9: precisas de uma carta de valor 9 na mão.', $state['message']);
+        $this->assertSame('Não podes construir 9: tens de ter na mão uma carta com esse valor.', $state['message']);
         $this->assertCount(2, $state['hands'][0]);
         $this->assertCount(1, $state['table']);
     }
@@ -378,7 +555,7 @@ class GameTest extends TestCase
             ->assertRedirect('/');
 
         $state = $game->fresh()->state;
-        $this->assertSame('Não podes pegar 3 ou mais figuras de uma só vez.', $state['message']);
+        $this->assertSame('Não podes capturar três ou mais figuras de uma só vez.', $state['message']);
         $this->assertCount(1, $state['hands'][0]);
         $this->assertCount(3, $state['table']);
     }

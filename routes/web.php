@@ -18,6 +18,7 @@ Route::middleware('auth')->group(function () {
     Route::post('/partida/iniciar', [GameController::class, 'start'])->name('game.start');
     Route::post('/partida/jogar', [GameController::class, 'play'])->name('game.play');
     Route::post('/partida/local', [GameController::class, 'localPlay'])->name('game.localPlay');
+    Route::post('/partida/proximo-jogo', [GameController::class, 'nextGame'])->name('game.nextGame');
     Route::post('/partida/reiniciar', [GameController::class, 'reset'])->name('game.reset');
 
     Route::resource('partidas', GameCrudController::class)

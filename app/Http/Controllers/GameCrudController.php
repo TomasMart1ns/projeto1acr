@@ -79,7 +79,7 @@ class GameCrudController extends Controller
             session()->forget('game_id');
         }
 
-        return redirect()->route('games.index')->with('message', 'Partida excluída.');
+        return redirect()->route('games.index')->with('message', 'Partida eliminada.');
     }
 
     private function authorizeGameAccess(Game $game): void
@@ -108,11 +108,15 @@ class GameCrudController extends Controller
             'captured' => [[], []],
             'sweeps' => [0, 0],
             'scores' => [0, 0],
+            'last_scores' => [0, 0],
+            'game_number' => 1,
+            'tie_break' => false,
+            'match_ended' => false,
             'turn' => 0,
             'round' => 1,
-            'history' => [['text' => 'Partida criada pelo CRUD', 'kind' => 'info']],
+            'history' => [['text' => 'Partida criada através da gestão de partidas', 'kind' => 'info']],
             'ended' => false,
-            'message' => 'Sua vez!',
+            'message' => 'É a tua vez!',
         ];
     }
 }
