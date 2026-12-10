@@ -64,7 +64,23 @@
                 </tbody>
             </table>
         </div>
-        <div class="pagination">{{ $games->links() }}</div>
+        @if($games->hasPages())
+            <nav class="pagination crud-pagination" aria-label="Paginação de partidas">
+                @if($games->onFirstPage())
+                    <span class="crud-page-link is-disabled" aria-disabled="true">Anterior</span>
+                @else
+                    <a class="crud-page-link" href="{{ $games->previousPageUrl() }}" rel="prev">Anterior</a>
+                @endif
+
+                <span class="crud-page-status">Página {{ $games->currentPage() }} de {{ $games->lastPage() }}</span>
+
+                @if($games->hasMorePages())
+                    <a class="crud-page-link" href="{{ $games->nextPageUrl() }}" rel="next">Próxima</a>
+                @else
+                    <span class="crud-page-link is-disabled" aria-disabled="true">Próxima</span>
+                @endif
+            </nav>
+        @endif
     </section>
 </div>
 </body>
