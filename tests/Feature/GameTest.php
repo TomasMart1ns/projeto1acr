@@ -256,4 +256,168 @@ class GameTest extends TestCase
 
         $this->assertDatabaseMissing('games', ['id' => $game->id]);
     }
+
+    public function test_computer_plays_only_one_card_per_turn(): void
+    {
+        $user = User::factory()->create();
+        $game = Game::create([
+            'user_id' => $user->id,
+            'mode' => 'computer',
+            'state' => [
+                'mode' => 'computer',
+                'deck' => [],
+                'table' => [['id' => 5, 'rank' => 3, 'suit' => 'copas']],
+                'hands' => [
+                    [['id' => 1, 'rank' => 9, 'suit' => 'copas']],
+                    [
+                        ['id' => 2, 'rank' => 3, 'suit' => 'ouro'],
+                        ['id' => 3, 'rank' => 4, 'suit' => 'espadas'],
+                        ['id' => 4, 'rank' => 5, 'suit' => 'paus'],
+                    ],
+                ],
+                'captured' => [[], []],
+                'builds' => [[], []],
+                'sweeps' => [0, 0],
+                'scores' => [0, 0],
+                'turn' => 0,
+                'round' => 1,
+                'history' => [],
+                'ended' => false,
+                'message' => 'Sua vez!',
+            ],
+        ]);
+
+        $this->actingAs($user)
+            ->withSession(['game_id' => $game->id])
+            ->post('/partida/jogar', ['hand_card' => 0, 'table_cards' => []])
+            ->assertRedirect('/');
+
+        $state = $game->fresh()->state;
+        $this->assertCount(2, $state['hands'][1]);
+        $this->assertCount(2, $state['captured'][1]);
+        $this->assertCount(0, $state['captured'][0]);
+    }
+
+    public function test_build_requires_matching_card_in_hand(): void
+    {
+        $user = User::factory()->create();
+        $game = Game::create([
+            'user_id' => $user->id,
+            'mode' => 'local',
+            'state' => [
+                'mode' => 'local',
+                'deck' => [],
+                'table' => [['id' => 2, 'rank' => 4, 'suit' => 'copas']],
+                'hands' => [
+                    [
+                        ['id' => 1, 'rank' => 5, 'suit' => 'ouro'],
+                        ['id' => 3, 'rank' => 8, 'suit' => 'espadas'],
+                    ],
+                    [],
+                ],
+                'captured' => [[], []],
+                'builds' => [[], []],
+                'sweeps' => [0, 0],
+                'scores' => [0, 0],
+                'turn' => 0,
+                'round' => 1,
+                'history' => [],
+                'ended' => false,
+                'message' => '',
+            ],
+        ]);
+
+        $this->actingAs($user)
+            ->withSession(['game_id' => $game->id])
+            ->post('/partida/local', [
+                'action' => 'build',
+                'hand_card' => 0,
+                'table_cards' => [2],
+            ])
+            ->assertRedirect('/');
+
+        $state = $game->fresh()->state;
+        $this->assertSame('Não dá para construir 9: precisas de uma carta de valor 9 na mão.', $state['message']);
+        $this->assertCount(2, $state['hands'][0]);
+        $this->assertCount(1, $state['table']);
+    }
+
+    public function test_cannot_capture_three_or_more_figure_cards(): void
+    {
+        $user = User::factory()->create();
+        $game = Game::create([
+            'user_id' => $user->id,
+            'mode' => 'local',
+            'state' => [
+                'mode' => 'local',
+                'deck' => [],
+                'table' => [
+                    ['id' => 2, 'rank' => 11, 'suit' => 'copas'],
+                    ['id' => 3, 'rank' => 12, 'suit' => 'ouro'],
+                    ['id' => 4, 'rank' => 13, 'suit' => 'espadas'],
+                ],
+                'hands' => [[['id' => 1, 'rank' => 10, 'suit' => 'paus']], []],
+                'captured' => [[], []],
+                'builds' => [[], []],
+                'sweeps' => [0, 0],
+                'scores' => [0, 0],
+                'turn' => 0,
+                'round' => 1,
+                'history' => [],
+                'ended' => false,
+                'message' => '',
+            ],
+        ]);
+
+        $this->actingAs($user)
+            ->withSession(['game_id' => $game->id])
+            ->post('/partida/local', [
+                'hand_card' => 0,
+                'table_cards' => [2, 3, 4],
+            ])
+            ->assertRedirect('/');
+
+        $state = $game->fresh()->state;
+        $this->assertSame('Não podes pegar 3 ou mais figuras de uma só vez.', $state['message']);
+        $this->assertCount(1, $state['hands'][0]);
+        $this->assertCount(3, $state['table']);
+    }
+
+    public function test_remaining_table_cards_are_assigned_at_end(): void
+    {
+        $user = User::factory()->create();
+        $game = Game::create([
+            'user_id' => $user->id,
+            'mode' => 'local',
+            'state' => [
+                'mode' => 'local',
+                'deck' => [],
+                'table' => [
+                    ['id' => 11, 'rank' => 11, 'suit' => 'copas'],
+                    ['id' => 12, 'rank' => 12, 'suit' => 'ouro'],
+                ],
+                'hands' => [[['id' => 13, 'rank' => 13, 'suit' => 'espadas']], []],
+                'captured' => [[], []],
+                'builds' => [[], []],
+                'sweeps' => [0, 0],
+                'scores' => [0, 0],
+                'turn' => 0,
+                'round' => 6,
+                'last_capture' => null,
+                'history' => [],
+                'ended' => false,
+                'message' => '',
+            ],
+        ]);
+
+        $this->actingAs($user)
+            ->withSession(['game_id' => $game->id])
+            ->post('/partida/local', ['hand_card' => 0, 'table_cards' => []])
+            ->assertRedirect('/');
+
+        $state = $game->fresh()->state;
+        $this->assertTrue($state['ended']);
+        $this->assertSame([], $state['table']);
+        $this->assertCount(3, $state['captured'][0]);
+    }
 }

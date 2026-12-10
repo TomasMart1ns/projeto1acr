@@ -95,6 +95,10 @@ class GameController extends Controller
                 $game['sweeps'] = [0, 0];
                 $changed = true;
             }
+            if (!array_key_exists('last_capture', $game)) {
+                $game['last_capture'] = null;
+                $changed = true;
+            }
             if ($changed) {
                 $row->state = $game;
                 $row->save();
@@ -145,6 +149,7 @@ class GameController extends Controller
             'builds' => [[], []],
             'sweeps' => [0, 0],
             'scores' => [0, 0], 'turn' => 0, 'round' => 1,
+            'last_capture' => null,
             'history' => [['text' => 'Partida iniciada', 'kind' => 'info']],
             'ended' => false, 'message' => 'Sua vez!',
         ];
@@ -178,6 +183,7 @@ class GameController extends Controller
                 }
             }
             $game['captured'][$player][] = $card;
+            $game['last_capture'] = $player;
             $game['table'] = array_values(array_filter($game['table'], fn($item) => !in_array((int) $item['id'], $tableIds, true)));
             $captured = true;
             if (count($game['table']) === 0) {
@@ -219,6 +225,19 @@ class GameController extends Controller
         }
 
         $buildValue = $this->cardValue($card) + array_sum(array_map(fn($item) => $this->cardValue($item), $selected));
+        $buildCaptureValue = min($buildValue, 10);
+        $canCaptureBuild = false;
+        foreach ($game['hands'][$player] as $index => $handCard) {
+            if ($index !== $handIndex && $this->cardValue($handCard) === $buildCaptureValue) {
+                $canCaptureBuild = true;
+                break;
+            }
+        }
+        if (!$canCaptureBuild) {
+            $game['message'] = 'Não dá para construir ' . $buildValue . ': precisas de uma carta de valor ' . $buildValue . ' na mão.';
+            return false;
+        }
+
         $nextId = -1 - count($game['table']);
         foreach ($game['builds'][$player] as $build) {
             if (isset($build['id'])) $nextId = min($nextId, (int) $build['id'] - 1);
@@ -240,20 +259,16 @@ class GameController extends Controller
 
     private function computerPlay(array &$game): void
     {
-        while (count($game['hands'][1]) > 0) {
-            $hand = $game['hands'][1];
-            $played = false;
+        if (count($game['hands'][1]) === 0) {
+            return;
+        }
 
-            foreach ($hand as $handIndex => $card) {
-                $target = $this->cardValue($card);
-                $combination = $this->findCombination($game['table'], $target);
-                $played = $this->makePlay($game, 1, $handIndex, array_map(fn($item) => $item['id'], $combination));
-                break;
-            }
-
-            if (!$played) {
-                break;
-            }
+        $hand = $game['hands'][1];
+        foreach ($hand as $handIndex => $card) {
+            $target = $this->cardValue($card);
+            $combination = $this->findCombination($game['table'], $target);
+            $this->makePlay($game, 1, $handIndex, array_map(fn($item) => $item['id'], $combination));
+            break;
         }
     }
 
@@ -289,6 +304,18 @@ class GameController extends Controller
 
     private function finishGame(array &$game): void
     {
+        $lastCapture = $game['last_capture'] ?? 0;
+        foreach ($game['table'] as $tableCard) {
+            if (isset($tableCard['build']) && is_array($tableCard['build'])) {
+                foreach ($tableCard['build'] as $buildCard) {
+                    $game['captured'][$lastCapture][] = $buildCard;
+                }
+            } else {
+                $game['captured'][$lastCapture][] = $tableCard;
+            }
+        }
+        $game['table'] = [];
+
         $game['ended'] = true;
         foreach ([0, 1] as $player) {
             $cards = $game['captured'][$player];
